@@ -62,6 +62,8 @@ mod navigation_tests;
 mod nerd_symbols_tests;
 #[path = "notification_tests.rs"]
 mod notification_tests;
+#[path = "opacity_tests.rs"]
+mod opacity_tests;
 #[path = "pane_ergonomics_tests.rs"]
 mod pane_ergonomics_tests;
 #[path = "pane_focus_tests.rs"]

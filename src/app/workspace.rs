@@ -217,6 +217,8 @@ pub struct Workspace {
     /// The saved family when the client started, to tell a pending font change from the
     /// active one.
     pub launch_saved_font: String,
+    /// Optional `--background-opacity` override for this launch; cleared when changed in Settings.
+    launch_background_opacity: Option<f32>,
     pub fonts: super::font_picker::FontState,
     pub title: String,
     #[cfg(test)]
@@ -346,6 +348,7 @@ impl Workspace {
     ) -> Self {
         let launch_font = options.fonts(&settings).0.to_owned();
         let launch_saved_font = settings.font_family.clone();
+        let launch_background_opacity = options.background_opacity;
         let fonts = super::font_picker::FontState::new(&options, &settings);
         let explicit_endpoint = options.endpoint.as_deref().or(env_endpoint);
         let explicit_launch =
@@ -493,6 +496,7 @@ impl Workspace {
             stand_in_family: None,
             launch_font,
             launch_saved_font,
+            launch_background_opacity,
             fonts,
             title: "Rex".into(),
             #[cfg(test)]
@@ -1546,6 +1550,42 @@ impl Workspace {
         )
     }
 
+    /// Effective window and terminal background opacity (`0.0..=1.0`).
+    pub fn background_opacity(&self) -> f32 {
+        rex_rune::settings::interface::normalize_background_opacity(
+            self.launch_background_opacity
+                .unwrap_or(self.settings.interface.background_opacity),
+        )
+    }
+
+    /// Update the saved background opacity, toggling native window transparency live.
+    pub fn set_background_opacity(&mut self, opacity: f32, tx: &mut Tx) {
+        let opacity = rex_rune::settings::interface::normalize_background_opacity(opacity);
+        let changed = self.launch_background_opacity.take().is_some()
+            || (opacity - self.settings.interface.background_opacity).abs() > 1e-4;
+        if changed {
+            self.settings.interface.background_opacity = opacity;
+            self.save();
+        }
+        tx.set_window_transparent(opacity < 1.0);
+        tx.instant();
+    }
+
+    /// Step background opacity by `step_percent` percentage points (`-1` / `+1`), clamped to 0–100%.
+    pub fn change_background_opacity(&mut self, step_percent: i32, tx: &mut Tx) {
+        let current = (self.background_opacity() * 100.).round() as i32;
+        let next = (current + step_percent).clamp(0, 100);
+        self.set_background_opacity(next as f32 / 100., tx);
+    }
+
+    /// Reset background opacity to 100% (opaque).
+    pub fn reset_background_opacity(&mut self, tx: &mut Tx) {
+        self.set_background_opacity(
+            rex_rune::settings::interface::DEFAULT_BACKGROUND_OPACITY,
+            tx,
+        );
+    }
+
     pub fn change_ui_scale(&mut self, step: i32, tx: &mut Tx) {
         let percent = if step == 0 {
             100
@@ -1889,6 +1929,9 @@ impl Workspace {
         TermColors::of(self.term_theme.as_ref(), &self.chrome.palette)
             .with_selection(super::term::SelectionLook::of(&self.settings.terminal))
             .with_program_background(self.settings.terminal.keep_program_background)
+            .with_transparent_cell_bg(
+                self.background_opacity() < 1.0 && self.settings.interface.background_opacity_cells,
+            )
     }
 
     /// Declare the theme the user chose, `choice`, from now on, on every host, and remember

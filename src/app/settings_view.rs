@@ -127,6 +127,41 @@ fn appearance(s: &Workspace, percent: i32) -> El {
                 })
             }),
     ));
+    let opacity_percent = (s.background_opacity() * 100.).round() as i32;
+    rows.push(setting(
+        "Background opacity",
+        "Window and terminal background opacity, from 0% to 100%.",
+        row()
+            .gap(8.)
+            .center_y()
+            .child(stepper(
+                "background-opacity",
+                format!("{opacity_percent}%"),
+                |s, tx| s.change_background_opacity(-1, tx),
+                |s, tx| s.change_background_opacity(1, tx),
+            ))
+            .child(button(
+                "background-opacity-reset",
+                "Reset",
+                Pill::Neutral,
+                |s, tx| s.reset_background_opacity(tx),
+            )),
+    ));
+    rows.push(setting(
+        "Apply opacity to cell backgrounds",
+        "Make cells with explicit background colours translucent too.",
+        Switch::new(s.settings.interface.background_opacity_cells)
+            .label("Apply opacity to cell backgrounds")
+            .hide_label()
+            .on_toggle_tx(|s: &mut Workspace, tx: &mut Tx| {
+                s.settings.interface.background_opacity_cells =
+                    !s.settings.interface.background_opacity_cells;
+                s.save();
+                tx.instant();
+            })
+            .build(palette().kit())
+            .key("background-opacity-cells"),
+    ));
     let dirs = rex_rune::platform::dirs::themes_dir_for(&s.settings_path);
     let folder = super::downloads::tilde_in(&dirs, Some(&rex_rune::platform::dirs::home()));
     let colour = rgb(if super::settings_nav::will_mark(CUSTOM) {

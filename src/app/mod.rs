@@ -155,14 +155,14 @@ pub(crate) fn view(s: &Workspace, cx: &mut Cx<Workspace>) -> El {
     // Device pixels per point, so terminal box drawing lands on whole pixels.
     let mut toasts = dialogs::toasts(s, viewport);
     body = body.child(panes::area(s, cx.env().scale * scale, &mut toasts));
+    let bg_alpha = s.background_opacity();
     let mut root = el()
         .key("root")
         .absolute(0., 0.)
         .size(viewport[0], viewport[1])
         .origin(0., 0.)
         .scale(scale)
-        .scale_motion(STILL)
-        .fill(rgb(ground()));
+        .scale_motion(STILL);
     root = root.child(
         col()
             .absolute(0., 0.)
@@ -273,7 +273,7 @@ pub(crate) fn view(s: &Workspace, cx: &mut Cx<Workspace>) -> El {
         .on_window_focus(|s: &mut Workspace, focused, _| s.window_focus(focused))
         .w_full()
         .h_full()
-        .fill(rgb(ground()))
+        .fill(rgb(ground()).alpha(bg_alpha))
         .on_layout(move |s: &mut Workspace, r| {
             s.window_resized([r[2], r[3]], maximized, full_screen)
         })
@@ -490,6 +490,7 @@ pub fn run(
         None => Settings::load_default()?,
     };
     let size = options.startup_size(&settings);
+    let transparent = options.startup_background_opacity(&settings) < 1.0;
     let (family, fallbacks) = options.fonts(&settings);
     let fonts = fonts::launch(family, fallbacks);
     // Before any window exists: Rune keeps the first id it is given.
@@ -547,6 +548,7 @@ pub fn run(
         .window_options(
             rune::WindowOptions::default()
                 .borderless(platform::chrome::OWN_FRAME)
+                .transparent(transparent)
                 .min_size((640., 480.)),
         )
         .on_ime(input::on_ime)

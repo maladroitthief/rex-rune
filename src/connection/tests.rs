@@ -94,6 +94,42 @@ fn startup_size_prefers_cli_then_saved_size_then_default_and_keeps_the_minimum()
     assert_eq!(options.startup_size(&settings), (640., 480.));
 }
 
+#[test]
+fn startup_background_opacity_prefers_cli_then_saved_then_default() {
+    use clap::Parser;
+    let options = Options::parse_from(["rex-rune"]);
+    let legacy: crate::settings::Settings = serde_json::from_str("{}").unwrap();
+    assert_eq!(options.background_opacity, None);
+    assert_eq!(options.startup_background_opacity(&legacy), 1.0);
+
+    let mut settings = legacy;
+    settings.interface.background_opacity = 0.85;
+    assert!((options.startup_background_opacity(&settings) - 0.85).abs() < 1e-6);
+
+    for (arg, expected) in [
+        ("0", 0.0),
+        ("0.5", 0.5),
+        ("0.85", 0.85),
+        ("1", 1.0),
+        ("1.5", 1.0),
+        ("-0.2", 0.0),
+    ] {
+        let options =
+            Options::try_parse_from(["rex-rune", &format!("--background-opacity={arg}")]).unwrap();
+        assert!(
+            (options.startup_background_opacity(&settings) - expected).abs() < 1e-6,
+            "{arg}"
+        );
+    }
+
+    for invalid in ["NaN", "inf", "-inf", "opaque", ""] {
+        assert!(
+            Options::try_parse_from(["rex-rune", "--background-opacity", invalid]).is_err(),
+            "must reject {invalid:?}"
+        );
+    }
+}
+
 const SESSION: &str = "session:00000000-0000-0000-0000-000000000001";
 
 fn ticket(session: &str, block: &str, expires_in_ms: u64) -> session::DataTicket {
